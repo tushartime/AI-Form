@@ -1,64 +1,192 @@
-import Image from "next/image";
+"use client";
+
+import { useState, useEffect, useCallback } from "react";
+import type { Profile, FillLog } from "@/lib/types";
+import ProfileTab from "@/components/ProfileTab";
+import FormFillerTab from "@/components/FormFillerTab";
+import LogsSection from "@/components/LogsSection";
+
+type Tab = "profile" | "filler";
 
 export default function Home() {
+  const [activeTab, setActiveTab] = useState<Tab>("filler");
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [logs, setLogs] = useState<FillLog[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [statusMessage, setStatusMessage] = useState("");
+  const [lastFormUrl, setLastFormUrl] = useState<string>("");
+
+  const fetchProfile = useCallback(async () => {
+    try {
+      const res = await fetch("/api/profile");
+      const data = await res.json();
+      setProfile(data);
+    } catch {
+      setStatusMessage("Failed to load profile");
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchProfile();
+  }, [fetchProfile]);
+
+  const handleSaveProfile = async (updated: Profile) => {
+    try {
+      const res = await fetch("/api/profile", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updated),
+      });
+      if (res.ok) {
+        setProfile(updated);
+        setStatusMessage("Profile saved successfully!");
+        setTimeout(() => setStatusMessage(""), 3000);
+      }
+    } catch {
+      setStatusMessage("Failed to save profile");
+    }
+  };
+
+  const handleFillForm = async (url: string) => {
+    setLoading(true);
+    setLogs([]);
+    setStatusMessage("Launching browser and filling form...");
+
+    try {
+      const res = await fetch("/api/fill-form", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url }),
+      });
+      const data = await res.json();
+
+      if (data.success) {
+        setLastFormUrl(url);
+        setLogs(data.logs);
+        const filledCount = data.logs.filter((l: FillLog) => l.method !== "Not Found").length;
+        const missingCount = data.logs.length - filledCount;
+        setStatusMessage(
+          `Done! Filled ${filledCount}/${data.logs.length} fields.` +
+          (missingCount > 0 ? ` ${missingCount} field(s) need your input below — fill them and click Save & Learn to inject into the form.` : "") +
+          ` Browser is open.`
+        );
+      } else {
+        setStatusMessage(data.error || "Something went wrong");
+      }
+    } catch {
+      setStatusMessage("Failed to connect to the server");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleLearn = async (entries: { question: string; answer: string }[]) => {
+    const res = await fetch("/api/learn", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ entries }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error);
+
+    await fetchProfile();
+
+    setLogs((prev) =>
+      prev.map((log) => {
+        const learned = entries.find((e) => e.question === log.question);
+        if (learned) {
+          return { ...log, answer: learned.answer, method: "Exact Match" as const, confidence: 1.0 };
+        }
+        return log;
+      })
+    );
+
+    if (lastFormUrl) {
+      setStatusMessage("Saved! Re-filling form with your data and advancing pages...");
+      try {
+        const fillRes = await fetch("/api/fill-form", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: lastFormUrl, entries }),
+        });
+        const fillData = await fillRes.json();
+        if (fillData.success) {
+          setLogs(fillData.logs);
+          setStatusMessage("Form filled with your data and advanced to Submit. Browser is open — review and submit.");
+        } else {
+          setStatusMessage(data.message + " Re-fill failed: " + (fillData.error || "unknown"));
+        }
+      } catch {
+        setStatusMessage(data.message + " Re-fill failed.");
+      }
+    } else {
+      setStatusMessage(data.message);
+    }
+    setTimeout(() => setStatusMessage(""), 6000);
+  };
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+    <div className="min-h-screen bg-background">
+      <header className="border-b border-card-border bg-card/50 backdrop-blur-sm sticky top-0 z-10">
+        <div className="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-accent flex items-center justify-center text-white font-bold text-sm">
+              AF
+            </div>
+            <h1 className="text-lg font-semibold tracking-tight">
+              AI Form Filler
+            </h1>
+          </div>
+          <div className="flex gap-1 bg-card rounded-lg p-1 border border-card-border">
+            <button
+              onClick={() => setActiveTab("filler")}
+              className={`px-4 py-1.5 rounded-md text-sm font-medium transition-all ${
+                activeTab === "filler"
+                  ? "bg-accent text-white shadow-sm"
+                  : "text-muted hover:text-foreground"
+              }`}
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+              Form Filler
+            </button>
+            <button
+              onClick={() => setActiveTab("profile")}
+              className={`px-4 py-1.5 rounded-md text-sm font-medium transition-all ${
+                activeTab === "profile"
+                  ? "bg-accent text-white shadow-sm"
+                  : "text-muted hover:text-foreground"
+              }`}
             >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+              Profile
+            </button>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+      </header>
+
+      <main className="max-w-5xl mx-auto px-6 py-8">
+        {statusMessage && (
+          <div
+            className={`mb-6 px-4 py-3 rounded-lg text-sm border ${
+              statusMessage.includes("Failed") || statusMessage.includes("wrong")
+                ? "bg-error/10 border-error/30 text-error"
+                : statusMessage.includes("saved") || statusMessage.includes("Done")
+                  ? "bg-success/10 border-success/30 text-success"
+                  : "bg-info/10 border-info/30 text-info"
+            }`}
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+            {statusMessage}
+          </div>
+        )}
+
+        {activeTab === "profile" && profile && (
+          <ProfileTab profile={profile} onSave={handleSaveProfile} />
+        )}
+
+        {activeTab === "filler" && (
+          <div className="space-y-6">
+            <FormFillerTab onFill={handleFillForm} loading={loading} />
+            {logs.length > 0 && <LogsSection logs={logs} onLearn={handleLearn} />}
+          </div>
+        )}
       </main>
     </div>
   );

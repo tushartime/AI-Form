@@ -1,15 +1,19 @@
 {
-  "name": "job",
+  "name": "ai-form-filler",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "setup": "node -e \"const fs=require('fs');const p='data/profile.json';const m='data/mappings.json';if(!fs.existsSync(p)){fs.copyFileSync('data/profile.example.json',p);console.log('Created profile.json');}if(!fs.existsSync(m)){fs.copyFileSync('data/mappings.example.json',m);console.log('Created mappings.json');}\""
   },
   "dependencies": {
+    "@google/generative-ai": "^0.24.1",
+    "fuse.js": "^7.1.0",
     "next": "16.1.6",
+    "playwright": "^1.58.2",
     "react": "19.2.3",
     "react-dom": "19.2.3"
   },

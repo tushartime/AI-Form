@@ -24,6 +24,11 @@
 .DS_Store
 *.pem
 
+# user data & uploads
+data/profile.json
+data/mappings.json
+data/resume.pdf
+
 # debug
 npm-debug.log*
 yarn-debug.log*

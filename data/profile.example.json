@@ -1,0 +1,23 @@
+{
+  "personal": {
+    "name": "Your Name",
+    "college_name": "Your College",
+    "cgpa": "0.0",
+    "official_email": "official@college.edu",
+    "personal_email": "personal@gmail.com",
+    "phone": "+91-0000000000",
+    "admission_number": "ADM000000",
+    "college_roll_no": "ROLL000",
+    "github": "https://github.com/yourusername",
+    "linkedin": "https://linkedin.com/in/yourusername",
+    "current_place": "Your City",
+    "place_preference": "Noida > Delhi > Remote > Any"
+  },
+  "knowledge_base": {
+    "skills": ["JavaScript", "TypeScript", "React", "Node.js", "Python"],
+    "experience": "Brief experience summary...",
+    "internships": "Internship details...",
+    "education": "Degree, college, GPA...",
+    "projects": "Project 1: description. Project 2: description."
+  }
+}
